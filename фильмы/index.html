@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Movie Roulette App</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+body{
+  margin:0;
+  font-family:Segoe UI;
+  background:#0f0f0f;
+  color:white;
+}
+.container{
+  max-width:480px;
+  margin:auto;
+  padding:15px;
+}
+h1{text-align:center;margin-bottom:15px;}
+select,button{
+  padding:12px;
+  margin:5px 0;
+  border-radius:10px;
+  border:none;
+  font-size:16px;
+  width:100%;
+}
+button{
+  background:#ff4444;
+  color:white;
+  cursor:pointer;
+  transition:.3s;
+}
+button:hover{background:#ff1c1c; transform:scale(1.05);}
+.card{
+  background:#181818;
+  border-radius:15px;
+  margin-top:20px;
+  padding:10px;
+  box-shadow:0 0 20px rgba(0,0,0,.7);
+  text-align:center;
+}
+.poster{
+  width:100%;
+  border-radius:15px;
+}
+.card h2{margin:10px 0 5px;}
+.card p{margin:5px 0;}
+.history{
+  margin-top:15px;
+}
+.history h3{margin-bottom:5px;}
+.history .item{
+  display:flex;
+  align-items:center;
+  margin-bottom:6px;
+  background:#111;
+  padding:5px;
+  border-radius:10px;
+}
+.history img{
+  width:40px;
+  border-radius:5px;
+  margin-right:10px;
+}
+.loader{
+  border:5px solid #333;
+  border-top:5px solid red;
+  border-radius:50%;
+  width:50px;
+  height:50px;
+  margin:20px auto;
+  animation:spin 1s linear infinite;
+  display:none;
+}
+@keyframes spin{0%{transform:rotate(0)}100%{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<div class="container">
+<h1>🎬 Movie Roulette</h1>
+
+<select id="genre">
+  <option value="">Любой жанр</option>
+  <option value="28">Боевик</option>
+  <option value="35">Комедия</option>
+  <option value="18">Драма</option>
+  <option value="27">Ужасы</option>
+  <option value="10749">Романтика</option>
+  <option value="878">Фантастика</option>
+</select>
+
+<select id="year">
+  <option value="">Любой год</option>
+  <script>
+  for(let y=2025;y>=1980;y--){
+    document.write(`<option>${y}</option>`)
+  }
+  </script>
+</select>
+
+<select id="rating">
+  <option value="0">Любой рейтинг</option>
+  <option value="5">5+</option>
+  <option value="6">6+</option>
+  <option value="7">7+</option>
+  <option value="8">8+</option>
+</select>
+
+<button onclick="getMovie()">🎲 Найти фильм</button>
+
+<div class="loader" id="loader"></div>
+<div id="result"></div>
+
+<div class="history">
+<h3>📜 История:</h3>
+<div id="historyList"></div>
+</div>
+</div>
+
+<audio id="tick" src="https://assets.mixkit.co/active_storage/sfx/2571/2571-preview.mp3"></audio>
+
+<script>
+const API_KEY= "eeb4ec0f165170ce05be51e4e45a0079"; // твой ключ TMDB
+let history=[];
+
+async function getMovie(){
+  document.getElementById("result").innerHTML="";
+  document.getElementById("loader").style.display="block";
+
+  const genre = document.getElementById("genre").value;
+  const year = document.getElementById("year").value;
+  const rating = document.getElementById("rating").value;
+
+  let url=`https://api.themoviedb.org/3/discover/movie?api_key=${API_KEY}&language=ru-RU&sort_by=vote_count.desc`;
+  if(genre) url+=`&with_genres=${genre}`;
+  if(year) url+=`&primary_release_year=${year}`;
+  if(rating>0) url+=`&vote_average.gte=${rating}`;
+
+  const res = await fetch(url);
+  const data = await res.json();
+
+  if(!data.results.length){
+    document.getElementById("loader").style.display="none";
+    document.getElementById("result").innerHTML="❌ Ничего не найдено";
+    return;
+  }
+
+  rouletteAnimation(data.results);
+}
+
+function rouletteAnimation(list){
+  let i=0;
+  const roll = setInterval(()=>{
+    document.getElementById("result").innerHTML=`<div class="card">${list[Math.floor(Math.random()*list.length)].title}</div>`;
+    document.getElementById("tick").play();
+    i++;
+    if(i>15){
+      clearInterval(roll);
+      const random = list[Math.floor(Math.random()*list.length)];
+      showMovie(random);
+    }
+  },100);
+}
+
+function showMovie(movie){
+  document.getElementById("loader").style.display="none";
+
+  document.getElementById("result").innerHTML=`
+    <div class="card">
+      <h2>${movie.title}</h2>
+      <img class="poster" src="https://image.tmdb.org/t/p/w500${movie.poster_path}">
+      <p>⭐ ${movie.vote_average}</p>
+      <p>${movie.overview || "Описание отсутствует"}</p>
+      <button onclick="getMovie()">🎲 Ещё один фильм</button>
+    </div>
+  `;
+
+  history.unshift({title:movie.title,poster:movie.poster_path});
+  updateHistory();
+}
+
+function updateHistory(){
+  document.getElementById("historyList").innerHTML = history.slice(0,10).map(x=>`
+    <div class="item">
+      <img src="https://image.tmdb.org/t/p/w500${x.poster}">
+      <span>${x.title}</span>
+    </div>
+  `).join("");
+}
+</script>
+</body>
+</html>
